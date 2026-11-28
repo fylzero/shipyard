@@ -1102,6 +1102,11 @@ button.destructive:focus-visible {
   border-top: 1px solid var(--border);
 }
 
+/* The card adds 0.85rem above and 0.35rem below, so trim the first row to match the bottom: 1.1rem each. */
+.settings-card > .settings-row:first-child {
+  padding-top: 0.25rem;
+}
+
 .settings-row-copy h3 {
   margin: 0;
   font-size: 13px;
