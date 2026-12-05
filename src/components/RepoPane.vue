@@ -156,6 +156,17 @@ const branchesSubViewList = computed((): { name: string }[] => {
   }
   return remoteOverview.value?.remote === selectedRemote.value ? remoteOverview.value.branches : [];
 });
+// The Branches and Tags tab badges count what the tab is showing: a remote's
+// branches or tags while that view is open (nothing until they load), and the
+// local ones otherwise.
+const branchTabCount = computed(() =>
+  remotesView.value ? branchesSubViewList.value.length : branches.value.length,
+);
+const tagTabCount = computed(() =>
+  tagView.value && tagsSubView.value === "remotes"
+    ? tagsSubViewList.value.length
+    : tags.value.length,
+);
 const branchesSubViewVisible = computed(
   () => filterBranches(branchesSubViewList.value, branchQuery.value).length,
 );
@@ -3355,8 +3366,8 @@ void listen<RepoFilesChanged>("repo-files-changed", (event) => {
       <RepoViewTabs
         :active="mainTab"
         :busy="actionBusy"
-        :branch-count="branches.length"
-        :tag-count="tags.length"
+        :branch-count="branchTabCount"
+        :tag-count="tagTabCount"
         :stash-count="stashes.length"
         @select="selectMainTab"
       />
