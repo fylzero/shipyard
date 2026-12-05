@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 use crate::command_log;
 use crate::desktop;
 use crate::models::{
-    BlameLine, BranchOverview, BranchTracking, CommitFile, CommitNode, CommitSearch,
+    BlameLine, BranchOverview, BranchTracking, CommitFile, CommitNode, CommitPage, CommitSearch,
     DeleteMergedResult, FileBlame, GitConfig, LastCommit, LocalBranch, RemoteBranch, RemoteEntry,
     RemoteOverview, RemoteTag, RemoteTagOverview, RepoFile, StashEntry, TagEntry, TagSync,
     WorkingTreeFile,
@@ -3013,16 +3013,28 @@ fn head_has_commit(git: &Path, repo: &Path) -> Result<bool, String> {
     Ok(output.success && !output.stdout.trim().is_empty())
 }
 
-/// The history of the checked-out branch (or detached commit), newest first.
-/// It follows HEAD only: other branches show up only where they share commits.
-pub fn log_graph(git: &Path, repo: &Path) -> Result<Vec<CommitNode>, String> {
+/// Most commits one page may ask for, so a runaway request can't read a huge
+/// history in one go.
+const MAX_LOG_PAGE: usize = 100_000;
+
+/// A page of the checked-out branch's history (or the detached commit's),
+/// newest first, skipping the first `skip` commits. It follows HEAD only:
+/// other branches show up only where they share commits.
+pub fn log_graph(git: &Path, repo: &Path, skip: usize, limit: usize) -> Result<CommitPage, String> {
+    let limit = limit.clamp(1, MAX_LOG_PAGE);
     if !head_has_commit(git, repo)? {
-        return Ok(Vec::new());
+        return Ok(CommitPage {
+            commits: Vec::new(),
+            more: false,
+        });
     }
+    // One extra commit says whether there is another page.
+    let max = format!("--max-count={}", limit + 1);
+    let skip_arg = format!("--skip={skip}");
     let output = run_git(
         git,
         repo,
-        &["log", "--max-count=400", LOG_FORMAT, "HEAD", "--"],
+        &["log", &max, &skip_arg, LOG_FORMAT, "HEAD", "--"],
     )?;
     if !output.success {
         return Err(or_fallback(
@@ -3031,7 +3043,37 @@ pub fn log_graph(git: &Path, repo: &Path) -> Result<Vec<CommitNode>, String> {
         ));
     }
 
-    Ok(parse_log_commits(&output.stdout))
+    let mut commits = parse_log_commits(&output.stdout);
+    let more = commits.len() > limit;
+    commits.truncate(limit);
+    Ok(CommitPage { commits, more })
+}
+
+/// Where a commit sits in the checked-out branch's history: 0 is HEAD, and
+/// the order matches log_graph's. None when the commit is not on the branch.
+pub fn commit_depth(git: &Path, repo: &Path, hash: &str) -> Result<Option<usize>, String> {
+    validate_commit_hash(hash)?;
+    if !head_has_commit(git, repo)? {
+        return Ok(None);
+    }
+    let spec = format!("{hash}^{{commit}}");
+    let resolved = run_git_quiet(git, repo, &["rev-parse", "--verify", "--quiet", &spec])?;
+    let full = resolved.stdout.trim();
+    if !resolved.success || full.is_empty() {
+        return Ok(None);
+    }
+    let on_branch = run_git_quiet(git, repo, &["merge-base", "--is-ancestor", full, "HEAD"])?;
+    if !on_branch.success {
+        return Ok(None);
+    }
+    let output = run_git_quiet(git, repo, &["log", "--format=%H", "HEAD", "--"])?;
+    if !output.success {
+        return Err(or_fallback(
+            &combined_message(&output),
+            "Could not read the commit log.",
+        ));
+    }
+    Ok(output.stdout.lines().position(|line| line.trim() == full))
 }
 
 const SEARCH_LIMIT: usize = 200;
@@ -5306,6 +5348,11 @@ mod tests {
         output
     }
 
+    /// The first page of the branch's history, as the app loads it.
+    fn branch_log(git: &Path, repo: &Path) -> Result<Vec<CommitNode>, String> {
+        log_graph(git, repo, 0, 400).map(|page| page.commits)
+    }
+
     fn init_repo() -> PathBuf {
         let repo = temp_dir();
         git(&repo, &["init", "-b", "develop"]);
@@ -5677,7 +5724,7 @@ filename README.md
         let subjects =
             |commits: Vec<CommitNode>| commits.into_iter().map(|c| c.subject).collect::<Vec<_>>();
         assert_eq!(
-            subjects(log_graph(&git_bin(), &repo).unwrap()),
+            subjects(branch_log(&git_bin(), &repo).unwrap()),
             ["Develop work", "initial"]
         );
         assert!(search_commits(&git_bin(), &repo, "Feature work")
@@ -5687,7 +5734,7 @@ filename README.md
 
         git(&repo, &["checkout", "feature"]);
         assert_eq!(
-            subjects(log_graph(&git_bin(), &repo).unwrap()),
+            subjects(branch_log(&git_bin(), &repo).unwrap()),
             ["Feature work", "initial"]
         );
         assert_eq!(
@@ -5697,10 +5744,61 @@ filename README.md
     }
 
     #[test]
+    fn pages_through_the_branch_history() {
+        let repo = init_repo();
+        for n in 1..=4 {
+            git(&repo, &["commit", "--allow-empty", "-m", &format!("c{n}")]);
+        }
+        fn subjects(page: &CommitPage) -> Vec<&str> {
+            page.commits.iter().map(|c| c.subject.as_str()).collect()
+        }
+
+        let first = log_graph(&git_bin(), &repo, 0, 2).unwrap();
+        assert_eq!(subjects(&first), ["c4", "c3"]);
+        assert!(first.more);
+        let second = log_graph(&git_bin(), &repo, 2, 2).unwrap();
+        assert_eq!(subjects(&second), ["c2", "c1"]);
+        assert!(second.more);
+        let last = log_graph(&git_bin(), &repo, 4, 2).unwrap();
+        assert_eq!(subjects(&last), ["initial"]);
+        assert!(!last.more);
+        let exact = log_graph(&git_bin(), &repo, 0, 5).unwrap();
+        assert_eq!(exact.commits.len(), 5);
+        assert!(!exact.more);
+        assert!(log_graph(&git_bin(), &repo, 9, 2)
+            .unwrap()
+            .commits
+            .is_empty());
+    }
+
+    #[test]
+    fn finds_how_deep_a_commit_is_on_the_branch() {
+        let repo = init_repo();
+        let initial = git(&repo, &["rev-parse", "HEAD"]).stdout.trim().to_string();
+        git(&repo, &["commit", "--allow-empty", "-m", "second"]);
+        git(&repo, &["checkout", "-b", "feature"]);
+        git(&repo, &["commit", "--allow-empty", "-m", "feature only"]);
+        let feature = git(&repo, &["rev-parse", "HEAD"]).stdout.trim().to_string();
+        git(&repo, &["checkout", "develop"]);
+
+        assert_eq!(commit_depth(&git_bin(), &repo, &initial).unwrap(), Some(1));
+        assert_eq!(
+            commit_depth(&git_bin(), &repo, &initial[..8]).unwrap(),
+            Some(1)
+        );
+        assert_eq!(commit_depth(&git_bin(), &repo, &feature).unwrap(), None);
+        assert_eq!(
+            commit_depth(&git_bin(), &repo, "deadbeefdeadbeef").unwrap(),
+            None
+        );
+        assert!(commit_depth(&git_bin(), &repo, "HEAD~1").is_err());
+    }
+
+    #[test]
     fn log_and_search_are_empty_before_the_first_commit() {
         let repo = temp_dir();
         git(&repo, &["init", "-q"]);
-        assert!(log_graph(&git_bin(), &repo).unwrap().is_empty());
+        assert!(branch_log(&git_bin(), &repo).unwrap().is_empty());
         assert!(search_commits(&git_bin(), &repo, "anything")
             .unwrap()
             .commits
@@ -5762,7 +5860,7 @@ filename README.md
         fs::write(repo.join("new.txt"), "fresh\n").unwrap();
         let diff = file_diff(&git_bin(), &repo, "new.txt", false).unwrap();
         assert!(diff.contains("+fresh"));
-        let commits = log_graph(&git_bin(), &repo).unwrap();
+        let commits = branch_log(&git_bin(), &repo).unwrap();
         assert_eq!(commits.len(), 1);
         assert_eq!(commits[0].subject, "initial");
     }
@@ -5980,7 +6078,7 @@ filename README.md
         assert!(message.to_lowercase().contains("update readme") || message.contains("develop"));
         let files = working_tree(&git_bin(), &repo).unwrap();
         assert!(files.is_empty());
-        let commits = log_graph(&git_bin(), &repo).unwrap();
+        let commits = branch_log(&git_bin(), &repo).unwrap();
         assert_eq!(commits[0].subject, "Update readme");
         assert!(commit(&git_bin(), &repo, "Nothing", "", false).is_err());
     }
@@ -6009,7 +6107,7 @@ filename README.md
         assert!(message.to_lowercase().contains("update readme") || message.contains("develop"));
         let files = working_tree(&git_bin(), &repo).unwrap();
         assert!(files.is_empty());
-        let commits = log_graph(&git_bin(), &repo).unwrap();
+        let commits = branch_log(&git_bin(), &repo).unwrap();
         assert_eq!(commits.len(), 2);
         assert_eq!(commits[0].subject, "Update readme");
         assert!(repo.join("extra.txt").exists());
@@ -7077,7 +7175,7 @@ filename README.md
     #[test]
     fn lists_commit_files_and_file_diff() {
         let repo = init_repo();
-        let commits = log_graph(&git_bin(), &repo).unwrap();
+        let commits = branch_log(&git_bin(), &repo).unwrap();
         let initial = &commits[0].hash;
         let files = commit_files(&git_bin(), &repo, initial).unwrap();
         assert_eq!(files.len(), 1);
@@ -7090,7 +7188,7 @@ filename README.md
         fs::write(repo.join("new.txt"), "fresh\n").unwrap();
         git(&repo, &["add", "README.md", "new.txt"]);
         git(&repo, &["commit", "-m", "update files"]);
-        let commits = log_graph(&git_bin(), &repo).unwrap();
+        let commits = branch_log(&git_bin(), &repo).unwrap();
         let update = &commits[0].hash;
         let files = commit_files(&git_bin(), &repo, update).unwrap();
         assert!(files
@@ -7104,7 +7202,7 @@ filename README.md
 
         git(&repo, &["mv", "new.txt", "renamed.txt"]);
         git(&repo, &["commit", "-m", "rename file"]);
-        let commits = log_graph(&git_bin(), &repo).unwrap();
+        let commits = branch_log(&git_bin(), &repo).unwrap();
         let renamed = commit_files(&git_bin(), &repo, &commits[0].hash).unwrap();
         assert!(renamed.iter().any(|file| {
             file.path == "renamed.txt"
@@ -7114,7 +7212,7 @@ filename README.md
 
         git(&repo, &["rm", "renamed.txt"]);
         git(&repo, &["commit", "-m", "remove file"]);
-        let commits = log_graph(&git_bin(), &repo).unwrap();
+        let commits = branch_log(&git_bin(), &repo).unwrap();
         let deleted = commit_files(&git_bin(), &repo, &commits[0].hash).unwrap();
         assert!(deleted
             .iter()
@@ -7228,7 +7326,7 @@ filename README.md
         fs::write(repo.join("README.md"), "later\n").unwrap();
         git(&repo, &["add", "README.md"]);
         git(&repo, &["commit", "-m", "later commit"]);
-        let commits = log_graph(&git_bin(), &repo).unwrap();
+        let commits = branch_log(&git_bin(), &repo).unwrap();
         let older = commits[1].hash.clone();
         create_tag(&git_bin(), &repo, "v0.9.0", "", &older).unwrap();
         let tags = tag_list(&git_bin(), &repo).unwrap();

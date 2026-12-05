@@ -84,7 +84,14 @@ const {
 } = useApp();
 const { confirmBranches } = useBranchConfirm();
 
+/** Commits per page of the commit graph; older pages load as you scroll. */
+const COMMIT_PAGE = 400;
 const commits = ref<CommitNode[]>([]);
+const commitsMore = ref(false);
+const loadingMoreCommits = ref(false);
+// Bumped by each full graph load, so a page that was loading for the old
+// history is dropped instead of being added to the new one.
+let graphGeneration = 0;
 const files = ref<WorkingTreeFile[]>([]);
 const branches = ref<string[]>([]);
 const branchTracking = ref<BranchTracking[]>([]);
@@ -374,6 +381,7 @@ const {
   index: commitMatchIndex,
   active: commitSearchActive,
   step: stepCommitMatch,
+  focus: focusCommitMatch,
 } = useCommitSearch(() => current.value?.repo.path, commits);
 const resizing = ref(false);
 let resizeStartX = 0;
@@ -670,7 +678,9 @@ async function loadRepo(options?: { overview?: boolean; graph?: boolean; silent?
   if (!match) {
     overviewGeneration += 1;
     trackingGeneration += 1;
+    graphGeneration += 1;
     commits.value = [];
+    commitsMore.value = false;
     files.value = [];
     branches.value = [];
     branchTracking.value = [];
@@ -690,14 +700,17 @@ async function loadRepo(options?: { overview?: boolean; graph?: boolean; silent?
 
   const wantOverview = options?.overview ?? branchesView.value;
   const wantGraph = options?.graph ?? true;
+  const graphGen = wantGraph ? ++graphGeneration : graphGeneration;
+  // A refresh keeps every page already loaded, so the list doesn't jump back.
+  const graphLimit = Math.max(COMMIT_PAGE, commits.value.length);
   const overviewGen = wantOverview ? ++overviewGeneration : overviewGeneration;
   if (!options?.silent) {
     loading.value = true;
   }
   message.value = "";
   try {
-    const [nextCommits, nextFiles, nextBranches, nextStashes, nextTags, nextOverview] = await Promise.all([
-      wantGraph ? api.logGraph(match.repo.path) : Promise.resolve(commits.value),
+    const [nextPage, nextFiles, nextBranches, nextStashes, nextTags, nextOverview] = await Promise.all([
+      wantGraph ? api.logGraph(match.repo.path, 0, graphLimit) : Promise.resolve(null),
       api.workingTree(match.repo.path),
       api.listLocalBranches(match.repo.path).catch(() => [] as string[]),
       api.stashList(match.repo.path).catch(() => [] as StashEntry[]),
@@ -709,8 +722,9 @@ async function loadRepo(options?: { overview?: boolean; graph?: boolean; silent?
     if (generation !== loadGeneration) {
       return;
     }
-    if (wantGraph) {
-      commits.value = nextCommits;
+    if (nextPage && graphGen === graphGeneration) {
+      commits.value = nextPage.commits;
+      commitsMore.value = nextPage.more;
       graphStale.value = false;
     }
     if (fileGeneration === filesGeneration) {
@@ -744,7 +758,7 @@ async function loadRepo(options?: { overview?: boolean; graph?: boolean; silent?
     if (selectedCommit.value) {
       const hash = selectedCommit.value.hash;
       const nextCommit =
-        nextCommits.find((commit) => commit.hash === hash) ??
+        commits.value.find((commit) => commit.hash === hash) ??
         commitSearchResults.value.find((commit) => commit.hash === hash);
       if (!nextCommit) {
         closeCommitDetail();
@@ -848,10 +862,104 @@ async function selectCommit(commit: CommitNode) {
   }
 }
 
+/**
+ * Loads older pages of the graph: the next page, or enough to include the
+ * commit `through` commits down from HEAD. True when commits were added.
+ */
+async function loadMoreCommits(through = 0) {
+  const match = current.value;
+  if (!match || !commitsMore.value || loadingMoreCommits.value) {
+    return false;
+  }
+  const path = match.repo.path;
+  const generation = graphGeneration;
+  const skip = commits.value.length;
+  const limit = Math.max(COMMIT_PAGE, through + 1 - skip);
+  loadingMoreCommits.value = true;
+  try {
+    const page = await api.logGraph(path, skip, limit);
+    if (generation !== graphGeneration || current.value?.repo.path !== path) {
+      return false;
+    }
+    const seen = new Set(commits.value.map((commit) => commit.hash));
+    commits.value = [...commits.value, ...page.commits.filter((commit) => !seen.has(commit.hash))];
+    commitsMore.value = page.more;
+    return true;
+  } catch (err) {
+    showToast(String(err), "error");
+    return false;
+  } finally {
+    loadingMoreCommits.value = false;
+  }
+}
+
+function onGraphScroll(event: Event) {
+  const viewport = event.currentTarget as HTMLElement;
+  const left = viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight;
+  if (left < viewport.clientHeight) {
+    void loadMoreCommits();
+  }
+}
+
+function inGraph(hash: string) {
+  return commits.value.some((commit) => commit.hash === hash);
+}
+
+/**
+ * Loads pages until the commit is in the graph. False when it isn't on the
+ * checked-out branch (a full hash search can find one anywhere) or loading failed.
+ */
+async function revealCommit(hash: string) {
+  const path = current.value?.repo.path;
+  if (!path) {
+    return false;
+  }
+  if (inGraph(hash)) {
+    return true;
+  }
+  const depth = await api.commitDepth(path, hash).catch(() => null);
+  if (depth === null) {
+    return false;
+  }
+  await loadMoreCommits(depth);
+  return inGraph(hash);
+}
+
+async function openOlderCommitMatch(commit: CommitNode) {
+  await revealCommit(commit.hash);
+  if (selectedCommit.value?.hash !== commit.hash) {
+    await selectCommit(commit);
+  }
+}
+
+/** Steps through matches; past the last one in the graph, loads the next older one. */
+async function stepCommitMatchLoading(delta: number) {
+  const total = commitMatches.value.length;
+  const atEnd = !total || commitMatchIndex.value >= total - 1;
+  if (delta > 0 && atEnd && commitsMore.value) {
+    // Only a full-hash match can be off the branch, and it comes first, so
+    // the next older match on the branch is one of the first two.
+    for (const commit of olderCommitMatches.value.slice(0, 2)) {
+      if (await revealCommit(commit.hash)) {
+        focusCommitMatch(commit.hash);
+        return;
+      }
+    }
+  }
+  stepCommitMatch(delta);
+}
+
 function openCurrentCommitMatch() {
-  const commit = currentCommitMatch.value ?? olderCommitMatches.value[0];
-  if (commit && selectedCommit.value?.hash !== commit.hash) {
-    void selectCommit(commit);
+  const commit = currentCommitMatch.value;
+  if (commit) {
+    if (selectedCommit.value?.hash !== commit.hash) {
+      void selectCommit(commit);
+    }
+    return;
+  }
+  const older = olderCommitMatches.value[0];
+  if (older) {
+    void openOlderCommitMatch(older);
   }
 }
 
@@ -3314,7 +3422,7 @@ void listen<RepoFilesChanged>("repo-files-changed", (event) => {
           :older="olderCommitMatches.length"
           :searching="commitSearching"
           :truncated="commitSearchTruncated"
-          @step="stepCommitMatch"
+          @step="stepCommitMatchLoading"
           @open="openCurrentCommitMatch"
         />
         <div
@@ -3332,7 +3440,7 @@ void listen<RepoFilesChanged>("repo-files-changed", (event) => {
             class="commit-search-older-row"
             :class="{ active: selectedCommit?.hash === commit.hash }"
             :title="commit.subject"
-            @click="selectCommit(commit)"
+            @click="openOlderCommitMatch(commit)"
           >
             <code class="commit-search-older-hash">{{ commit.hash.slice(0, 7) }}</code>
             <span class="commit-search-older-subject">{{ commit.subject }}</span>
@@ -3404,7 +3512,7 @@ void listen<RepoFilesChanged>("repo-files-changed", (event) => {
           @drop="dropStash"
           @push="openStash"
         />
-        <div v-else-if="mainTab === 'commits'" class="graph-scroll">
+        <div v-else-if="mainTab === 'commits'" class="graph-scroll" @scroll="onGraphScroll">
           <CommitGraph
             :commits="commits"
             :selected-hash="selectedCommit?.hash ?? ''"
@@ -3413,6 +3521,12 @@ void listen<RepoFilesChanged>("repo-files-changed", (event) => {
             @select="selectCommit"
             @menu="openCommitMenu"
           />
+          <div v-if="commits.length && commitsMore" class="graph-more">
+            <span v-if="loadingMoreCommits" class="muted tiny">Loading older commits…</span>
+            <button v-else class="ghost tiny" type="button" @click="loadMoreCommits()">
+              Load older commits
+            </button>
+          </div>
         </div>
       </div>
     </section>

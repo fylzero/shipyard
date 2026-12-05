@@ -571,6 +571,15 @@ pub struct CommitSearch {
     pub truncated: bool,
 }
 
+/// One page of the checked-out branch's history. `more` is true when older
+/// commits exist past this page.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CommitPage {
+    pub commits: Vec<CommitNode>,
+    pub more: bool,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RepoFile {

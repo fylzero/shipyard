@@ -10,6 +10,9 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: "December 4, 2026",
     notes: [
       "Settings › Appearance has a new Toast position setting. Pick any of nine spots in the window, from the corners to the center, for messages like “Copied” to pop up; choosing one shows a sample there. Toasts still start at the bottom left.",
+      "The Commits list shows only the branch you have checked out. It used to mix in the newest commits from every branch, tag, and remote, which could push your own branch's history out of the list. Commit search looks only on that branch too, though a full commit hash still finds a commit on any branch.",
+      "The Commits list loads older commits as you scroll, instead of stopping at 400, so you can go back to your branch's first commit. If scrolling doesn't load them, use the Load older commits button at the bottom of the list.",
+      "Search covers your whole branch. Press Enter past the last match on screen, or click an older match, and Shipyard loads the list down to that commit and highlights it.",
     ],
   },
   {

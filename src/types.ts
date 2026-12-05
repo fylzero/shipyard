@@ -117,6 +117,12 @@ export interface CommitNode {
   status?: string;
 }
 
+export interface CommitPage {
+  commits: CommitNode[];
+  /** Older commits exist past this page. */
+  more: boolean;
+}
+
 export interface CommitSearch {
   commits: CommitNode[];
   truncated: boolean;

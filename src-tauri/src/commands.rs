@@ -8,10 +8,10 @@ use crate::git;
 use crate::models::{
     sanitize_editor, sanitize_font_family, sanitize_font_size, sanitize_notifications,
     sanitize_refresh_active_hours, sanitize_theme, sanitize_toast_position, AppData,
-    BranchOverview, BranchTracking, CommitFile, CommitNode, CommitSearch, DeleteMergedResult,
-    FileBlame, GitConfig, LastCommit, RefreshActiveHours, RemoteEntry, RemoteOverview,
-    RemoteTagOverview, RepoActionResult, RepoEntry, RepoFile, RepoGroup, RepoStatus, StashEntry,
-    TagEntry, WorkingTreeFile,
+    BranchOverview, BranchTracking, CommitFile, CommitNode, CommitPage, CommitSearch,
+    DeleteMergedResult, FileBlame, GitConfig, LastCommit, RefreshActiveHours, RemoteEntry,
+    RemoteOverview, RemoteTagOverview, RepoActionResult, RepoEntry, RepoFile, RepoGroup,
+    RepoStatus, StashEntry, TagEntry, WorkingTreeFile,
 };
 use crate::persist;
 
@@ -1058,9 +1058,24 @@ pub fn checkout_all(
 }
 
 #[tauri::command]
-pub fn log_graph(state: State<AppState>, path: String) -> Result<Vec<CommitNode>, String> {
+pub fn log_graph(
+    state: State<AppState>,
+    path: String,
+    skip: usize,
+    limit: usize,
+) -> Result<CommitPage, String> {
     let git = require_git(&state)?;
-    git::log_graph(&git, Path::new(&path))
+    git::log_graph(&git, Path::new(&path), skip, limit)
+}
+
+#[tauri::command]
+pub fn commit_depth(
+    state: State<AppState>,
+    path: String,
+    hash: String,
+) -> Result<Option<usize>, String> {
+    let git = require_git(&state)?;
+    git::commit_depth(&git, Path::new(&path), &hash)
 }
 
 #[tauri::command]

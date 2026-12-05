@@ -6,6 +6,7 @@ import type {
   CommandLogEntry,
   CommitFile,
   CommitNode,
+  CommitPage,
   CommitSearch,
   DeleteMergedResult,
   DiffMode,
@@ -225,8 +226,14 @@ export function fileLog(path: string, file: string) {
   return invoke<CommitNode[]>("file_log", { path, file });
 }
 
-export function logGraph(path: string) {
-  return invoke<CommitNode[]>("log_graph", { path });
+/** A page of the checked-out branch's history, newest first. */
+export function logGraph(path: string, skip: number, limit: number) {
+  return invoke<CommitPage>("log_graph", { path, skip, limit });
+}
+
+/** How far down the checked-out branch a commit is (0 is HEAD), or null when it isn't on it. */
+export function commitDepth(path: string, hash: string) {
+  return invoke<number | null>("commit_depth", { path, hash });
 }
 
 export function searchCommits(path: string, query: string) {

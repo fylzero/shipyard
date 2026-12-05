@@ -12,6 +12,8 @@ export function useCommitSearch(path: () => string | undefined, commits: Ref<Com
   const error = ref("");
   const index = ref(0);
   let generation = 0;
+  // A match to land on once the next search finishes, set by focus().
+  let focusHash: string | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   const active = computed(() => query.value.trim().length > 0);
@@ -42,6 +44,7 @@ export function useCommitSearch(path: () => string | undefined, commits: Ref<Com
     searching.value = false;
     error.value = "";
     index.value = 0;
+    focusHash = null;
   }
 
   async function run(keepPosition: boolean) {
@@ -62,9 +65,9 @@ export function useCommitSearch(path: () => string | undefined, commits: Ref<Com
       results.value = next.commits;
       truncated.value = next.truncated;
       error.value = "";
-      const kept = keepPosition && previous
-        ? inGraph.value.findIndex((commit) => commit.hash === previous)
-        : -1;
+      const want = focusHash ?? (keepPosition ? previous : undefined);
+      focusHash = null;
+      const kept = want ? inGraph.value.findIndex((commit) => commit.hash === want) : -1;
       index.value = Math.max(kept, 0);
     } catch (err) {
       if (run !== generation) {
@@ -98,6 +101,15 @@ export function useCommitSearch(path: () => string | undefined, commits: Ref<Com
     index.value = (index.value + delta + total) % total;
   }
 
+  /** Makes a match the current one, also across the re-search a graph change starts. */
+  function focus(hash: string) {
+    focusHash = hash;
+    const position = inGraph.value.findIndex((commit) => commit.hash === hash);
+    if (position >= 0) {
+      index.value = position;
+    }
+  }
+
   function clear() {
     query.value = "";
   }
@@ -128,6 +140,7 @@ export function useCommitSearch(path: () => string | undefined, commits: Ref<Com
     current,
     index,
     step,
+    focus,
     clear,
   };
 }
