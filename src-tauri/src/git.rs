@@ -3002,16 +3002,27 @@ pub fn delete_remote_branch(
     Ok(format!("Deleted {branch} on {remote}"))
 }
 
+/// True when HEAD points at a commit. A fresh repo's branch has none yet,
+/// and `git log HEAD` fails there instead of printing nothing.
+fn head_has_commit(git: &Path, repo: &Path) -> Result<bool, String> {
+    let output = run_git_quiet(
+        git,
+        repo,
+        &["rev-parse", "--verify", "--quiet", "HEAD^{commit}"],
+    )?;
+    Ok(output.success && !output.stdout.trim().is_empty())
+}
+
+/// The history of the checked-out branch (or detached commit), newest first.
+/// It follows HEAD only: other branches show up only where they share commits.
 pub fn log_graph(git: &Path, repo: &Path) -> Result<Vec<CommitNode>, String> {
+    if !head_has_commit(git, repo)? {
+        return Ok(Vec::new());
+    }
     let output = run_git(
         git,
         repo,
-        &[
-            "log",
-            "--all",
-            "--max-count=400",
-            "--pretty=format:%H%x1f%P%x1f%s%x1f%an%x1f%aI%x1f%D",
-        ],
+        &["log", "--max-count=400", LOG_FORMAT, "HEAD", "--"],
     )?;
     if !output.success {
         return Err(or_fallback(
@@ -3057,6 +3068,13 @@ pub fn search_commits(git: &Path, repo: &Path, query: &str) -> Result<CommitSear
         commits.extend(commit_by_hash(git, repo, query)?);
     }
 
+    if !head_has_commit(git, repo)? {
+        return Ok(CommitSearch {
+            commits,
+            truncated: false,
+        });
+    }
+
     let grep = format!("--grep={query}");
     let max = format!("--max-count={}", SEARCH_LIMIT + 1);
     let output = run_git_quiet(
@@ -3064,12 +3082,13 @@ pub fn search_commits(git: &Path, repo: &Path, query: &str) -> Result<CommitSear
         repo,
         &[
             "log",
-            "--all",
             "--regexp-ignore-case",
             "--fixed-strings",
             &grep,
             &max,
             LOG_FORMAT,
+            "HEAD",
+            "--",
         ],
     )?;
     if !output.success {
@@ -5642,6 +5661,50 @@ filename README.md
         .unwrap();
         assert!(message.contains("MERP-234"));
         assert_eq!(current_branch(&git_bin(), &repo).unwrap(), "MERP-234");
+    }
+
+    #[test]
+    fn log_and_search_follow_the_checked_out_branch_only() {
+        let repo = init_repo();
+        git(&repo, &["checkout", "-b", "feature"]);
+        fs::write(repo.join("README.md"), "feature\n").unwrap();
+        git(&repo, &["commit", "-am", "Feature work"]);
+        git(&repo, &["checkout", "develop"]);
+        fs::write(repo.join("other.txt"), "develop\n").unwrap();
+        git(&repo, &["add", "other.txt"]);
+        git(&repo, &["commit", "-m", "Develop work"]);
+
+        let subjects =
+            |commits: Vec<CommitNode>| commits.into_iter().map(|c| c.subject).collect::<Vec<_>>();
+        assert_eq!(
+            subjects(log_graph(&git_bin(), &repo).unwrap()),
+            ["Develop work", "initial"]
+        );
+        assert!(search_commits(&git_bin(), &repo, "Feature work")
+            .unwrap()
+            .commits
+            .is_empty());
+
+        git(&repo, &["checkout", "feature"]);
+        assert_eq!(
+            subjects(log_graph(&git_bin(), &repo).unwrap()),
+            ["Feature work", "initial"]
+        );
+        assert_eq!(
+            subjects(search_commits(&git_bin(), &repo, "work").unwrap().commits),
+            ["Feature work"]
+        );
+    }
+
+    #[test]
+    fn log_and_search_are_empty_before_the_first_commit() {
+        let repo = temp_dir();
+        git(&repo, &["init", "-q"]);
+        assert!(log_graph(&git_bin(), &repo).unwrap().is_empty());
+        assert!(search_commits(&git_bin(), &repo, "anything")
+            .unwrap()
+            .commits
+            .is_empty());
     }
 
     #[test]
