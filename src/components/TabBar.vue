@@ -13,6 +13,7 @@ import {
 import { useUpdater } from "../composables/useUpdater";
 import { isMac } from "../platform";
 import RepoIcon from "./RepoIcon.vue";
+import { vTabOverflow } from "../tabOverflow";
 
 const {
   tabs,
@@ -135,6 +136,7 @@ onBeforeUnmount(() => {
     <div v-if="isMac && !fullscreen" class="window-controls-space" data-tauri-drag-region />
     <div
       ref="tabList"
+      v-tab-overflow
       class="tab-list"
       :class="{ reordering: draggingId }"
       data-tauri-drag-region

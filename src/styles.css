@@ -4830,3 +4830,51 @@ button.commit-search-older-row.active {
 .changelog-notes li {
   line-height: 1.45;
 }
+
+/*
+ * A tab row with v-tab-overflow scrolls sideways like Dispatch's tab bar: it
+ * never shows a scrollbar, and an edge fades out while more tabs are past it,
+ * so it's clear the row scrolls that way. A tab scrolled into view stops clear
+ * of the fade.
+ */
+[data-tab-overflow] {
+  --fade-size: 48px;
+  --fade-start: 0px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  scroll-padding-inline: var(--fade-size);
+}
+
+[data-tab-overflow]::-webkit-scrollbar {
+  display: none;
+}
+
+[data-tab-overflow][data-more-left],
+[data-tab-overflow][data-more-right] {
+  --fade-left: 0px;
+  --fade-right: 0px;
+  -webkit-mask-image: linear-gradient(
+    to right,
+    #000 var(--fade-start),
+    transparent var(--fade-start),
+    #000 calc(var(--fade-start) + var(--fade-left)),
+    #000 calc(100% - var(--fade-right)),
+    transparent
+  );
+  mask-image: linear-gradient(
+    to right,
+    #000 var(--fade-start),
+    transparent var(--fade-start),
+    #000 calc(var(--fade-start) + var(--fade-left)),
+    #000 calc(100% - var(--fade-right)),
+    transparent
+  );
+}
+
+[data-tab-overflow][data-more-left] {
+  --fade-left: var(--fade-size);
+}
+
+[data-tab-overflow][data-more-right] {
+  --fade-right: var(--fade-size);
+}

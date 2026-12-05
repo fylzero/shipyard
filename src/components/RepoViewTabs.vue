@@ -4,6 +4,7 @@ export type RepoViewTab = "commits" | "terminal" | "branches" | "tags" | "stashe
 
 <script setup lang="ts">
 import BranchIcon from "./BranchIcon.vue";
+import { vTabOverflow } from "../tabOverflow";
 
 defineProps<{
   active: RepoViewTab;
@@ -19,7 +20,7 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <div class="view-tabs repo-view-tabs" role="tablist" aria-label="Repository views">
+  <div v-tab-overflow class="view-tabs repo-view-tabs" role="tablist" aria-label="Repository views">
     <button
       class="view-tab"
       :class="{ active: active === 'commits' }"

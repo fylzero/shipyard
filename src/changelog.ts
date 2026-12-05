@@ -14,6 +14,7 @@ export const CHANGELOG: ChangelogRelease[] = [
       "The Commits list loads older commits as you scroll, instead of stopping at 400, so you can go back to your branch's first commit. If scrolling doesn't load them, use the Load older commits button at the bottom of the list.",
       "Search covers your whole branch. Press Enter past the last match on screen, or click an older match, and Shipyard loads the list down to that commit and highlights it.",
       "The Branches and Tags tabs count what they're showing. With Remote picked, the number next to the tab is the remote's branches or tags instead of your local ones.",
+      "When there are more tabs than fit, the tab bar no longer shows a scrollbar, matching Dispatch. An edge fades out while more tabs are past it, a mouse wheel scrolls the tabs sideways, and the tab you switch to scrolls into view clear of the fade. The view tabs under a repository work the same way when the window is too narrow for them.",
     ],
   },
   {
