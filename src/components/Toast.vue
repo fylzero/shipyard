@@ -1,14 +1,18 @@
 <script setup lang="ts">
+import { toastLayerClass } from "../toastPosition";
+
 defineProps<{
   message: string;
   kind?: "success" | "error";
   hasDetails?: boolean;
+  /** One of the nine spots in toastPosition.ts; bottom left when missing. */
+  position?: string;
 }>();
 const emit = defineEmits<{ dismiss: []; details: []; pause: []; resume: [] }>();
 </script>
 
 <template>
-  <div class="toast-layer" role="status" aria-live="polite">
+  <div class="toast-layer" :class="toastLayerClass(position)" role="status" aria-live="polite">
     <div
       class="toast"
       :class="kind ?? 'success'"

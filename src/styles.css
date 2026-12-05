@@ -1412,6 +1412,38 @@ button.destructive:focus-visible {
   gap: 0.3rem;
 }
 
+/*
+ * Where toasts show (Settings › Appearance). The layer's base rule is bottom
+ * left; .toast-y-* moves it to the top (under the tab bar) or the middle, and
+ * .toast-x-* to the center or the right. --toast-rise makes a toast rise from
+ * below at the bottom, drop from above at the top, and just grow in the middle.
+ */
+.toast-layer.toast-y-top {
+  --toast-rise: -1;
+  top: calc(38px + 0.75rem);
+  bottom: auto;
+}
+
+.toast-layer.toast-y-middle {
+  --toast-rise: 0;
+  top: 50%;
+  bottom: auto;
+  transform: translateY(-50%);
+}
+
+.toast-layer.toast-x-center {
+  right: 0.75rem;
+  justify-content: center;
+  align-items: center;
+}
+
+.toast-layer.toast-x-right {
+  left: auto;
+  right: 0.75rem;
+  justify-content: flex-end;
+  align-items: flex-end;
+}
+
 .toast-enter-active .toast {
   animation: toast-in 0.52s cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -1423,11 +1455,11 @@ button.destructive:focus-visible {
 @keyframes toast-in {
   from {
     opacity: 0;
-    transform: translateY(12px) scale(0.94);
+    transform: translateY(calc(12px * var(--toast-rise, 1))) scale(0.94);
   }
   60% {
     opacity: 1;
-    transform: translateY(-2px) scale(1.02);
+    transform: translateY(calc(-2px * var(--toast-rise, 1))) scale(1.02);
   }
   to {
     opacity: 1;
@@ -1438,7 +1470,7 @@ button.destructive:focus-visible {
 @keyframes toast-out {
   to {
     opacity: 0;
-    transform: translateY(8px) scale(0.96);
+    transform: translateY(calc(8px * var(--toast-rise, 1))) scale(0.96);
   }
 }
 

@@ -14,6 +14,7 @@ import type {
   RepoGroup,
   RepoStatus,
   ThemePreference,
+  ToastPosition,
   WindowState,
 } from "../types";
 import { STANDALONE_GROUP_ID } from "../types";
@@ -41,6 +42,7 @@ import {
 } from "../notifications";
 import { baseName } from "../platform";
 import { sanitizeTheme, themePreference } from "../theme";
+import { DEFAULT_TOAST_POSITION, sanitizeToastPosition } from "../toastPosition";
 
 const groups = ref<RepoGroup[]>([]);
 const standaloneRepos = ref<RepoEntry[]>([]);
@@ -68,6 +70,7 @@ const terminalFontFamily = ref(DEFAULT_CODE_FONT);
 const terminalFontSize = ref(DEFAULT_TERMINAL_FONT_SIZE);
 const editor = ref("system");
 const notifications = ref<NotificationMode>("background");
+const toastPosition = ref<ToastPosition>(DEFAULT_TOAST_POSITION);
 const autoCheckUpdates = ref(true);
 const windowState = ref<WindowState | null>(null);
 const FILES_PANE_MIN = 220;
@@ -183,6 +186,7 @@ export function useApp() {
     standaloneRepos.value = data.repos ?? [];
     dashboardOrder.value = data.dashboardOrder ?? [];
     themePreference.value = sanitizeTheme(data.theme);
+    toastPosition.value = sanitizeToastPosition(data.toastPosition);
     refreshIntervalSeconds.value = data.refreshIntervalSeconds ?? 300;
     refreshActiveHours.value = normalizeRefreshActiveHours(data.refreshActiveHours);
     filesPaneWidth.value = clampFilesPaneWidth(data.filesPaneWidth ?? 320);
@@ -833,6 +837,10 @@ export function useApp() {
 
   async function saveTheme(next: ThemePreference) {
     themePreference.value = sanitizeTheme(await api.updateTheme(next));
+  }
+
+  async function saveToastPosition(next: ToastPosition) {
+    toastPosition.value = sanitizeToastPosition(await api.updateToastPosition(next));
   }
 
   async function replaceSettings(data: AppData) {
@@ -1867,6 +1875,8 @@ export function useApp() {
     saveAutoCheckUpdates,
     theme: themePreference,
     saveTheme,
+    toastPosition,
+    saveToastPosition,
     windowState,
     saveWindowState,
     replaceSettings,

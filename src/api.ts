@@ -24,6 +24,7 @@ import type {
   StashEntry,
   TagEntry,
   ThemePreference,
+  ToastPosition,
   WindowState,
   RepoFile,
   WorkingTreeFile,
@@ -161,6 +162,10 @@ export function updateAutoCheckUpdates(enabled: boolean) {
 
 export function updateTheme(theme: ThemePreference) {
   return invoke<ThemePreference>("update_theme", { theme });
+}
+
+export function updateToastPosition(position: ToastPosition) {
+  return invoke<ToastPosition>("update_toast_position", { position });
 }
 
 export function updateRefreshActiveHours(hours: RefreshActiveHours) {

@@ -48,6 +48,18 @@ pub fn sanitize_theme(value: &str) -> String {
     }
 }
 
+fn default_toast_position() -> String {
+    "bottom-left".into()
+}
+
+pub fn sanitize_toast_position(value: &str) -> String {
+    match value.trim() {
+        value @ ("top-left" | "top-center" | "top-right" | "middle-left" | "middle-center"
+        | "middle-right" | "bottom-left" | "bottom-center" | "bottom-right") => value.into(),
+        _ => default_toast_position(),
+    }
+}
+
 fn default_code_font() -> String {
     "jetbrains".into()
 }
@@ -227,6 +239,10 @@ pub struct AppData {
     /// Color theme: "system", "light", or "dark".
     #[serde(default = "default_theme")]
     pub theme: String,
+    /// Where toasts show in the window: "top-left", "middle-center",
+    /// "bottom-right" and so on, nine in all.
+    #[serde(default = "default_toast_position")]
+    pub toast_position: String,
     #[serde(default = "default_refresh_interval")]
     pub refresh_interval_seconds: u64,
     #[serde(default = "default_files_pane_width")]
@@ -265,6 +281,7 @@ impl Default for AppData {
             repos: Vec::new(),
             dashboard_order: Vec::new(),
             theme: default_theme(),
+            toast_position: default_toast_position(),
             refresh_interval_seconds: default_refresh_interval(),
             files_pane_width: default_files_pane_width(),
             terminal_pane_height: default_terminal_pane_height(),
@@ -335,6 +352,7 @@ mod tests {
     fn serializes_groups_as_camel_case_json() {
         let data = AppData {
             theme: "system".into(),
+            toast_position: "bottom-left".into(),
             refresh_interval_seconds: 300,
             files_pane_width: 320,
             terminal_pane_height: 280,
@@ -427,6 +445,15 @@ mod tests {
         assert_eq!(sanitize_theme("sepia"), "system");
         let parsed: AppData = serde_json::from_str(r#"{"groups":[]}"#).unwrap();
         assert_eq!(parsed.theme, "system");
+    }
+
+    #[test]
+    fn sanitizes_toast_position() {
+        assert_eq!(sanitize_toast_position(" top-right "), "top-right");
+        assert_eq!(sanitize_toast_position("middle-center"), "middle-center");
+        assert_eq!(sanitize_toast_position("corner"), "bottom-left");
+        let parsed: AppData = serde_json::from_str(r#"{"groups":[]}"#).unwrap();
+        assert_eq!(parsed.toast_position, "bottom-left");
     }
 
     #[test]

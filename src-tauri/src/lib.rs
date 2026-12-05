@@ -68,6 +68,7 @@ pub fn run() {
             commands::update_notifications,
             commands::update_auto_check_updates,
             commands::update_theme,
+            commands::update_toast_position,
             commands::update_refresh_active_hours,
             window_state::get_window_state,
             window_state::update_window_state,

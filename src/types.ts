@@ -19,6 +19,8 @@ export type DiffMode = "inline" | "split";
 export type NotificationMode = "background" | "always" | "off";
 export type ThemePreference = "system" | "light" | "dark";
 export type ResolvedTheme = Exclude<ThemePreference, "system">;
+export type { ToastPosition } from "./toastPosition";
+import type { ToastPosition } from "./toastPosition";
 
 export const EDITOR_OPTIONS: { id: string; label: string; short?: string }[] = [
   { id: "system", label: "System default" },
@@ -58,6 +60,8 @@ export interface AppData {
   repos?: RepoEntry[];
   dashboardOrder?: string[];
   theme?: ThemePreference;
+  /** Where toasts show in the window: one of nine spots. */
+  toastPosition?: ToastPosition;
   refreshIntervalSeconds?: number;
   filesPaneWidth?: number;
   terminalPaneHeight?: number;

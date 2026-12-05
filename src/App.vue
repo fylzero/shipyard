@@ -45,6 +45,7 @@ const {
   toastMessage,
   toastKind,
   toastHasDetails,
+  toastPosition,
   actionOutput,
   actionOutputOpen,
   dismissToast,
@@ -225,6 +226,7 @@ watch(statuses, () => {
         :message="toastMessage"
         :kind="toastKind"
         :has-details="toastHasDetails"
+        :position="toastPosition"
         @dismiss="dismissToast"
         @details="onToastDetails"
         @pause="pauseToast"
