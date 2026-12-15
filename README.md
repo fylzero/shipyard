@@ -7,6 +7,10 @@
 </p>
 
 <p align="center">
+  <strong>No login. No AI.</strong> No account, sign-up, or third-party sign-in—and no AI features, now or ever.
+</p>
+
+<p align="center">
   <a href="https://github.com/fylzero/shipyard/releases/latest/download/Shipyard-macos-arm64.dmg"><img src="docs/download-macos.svg" alt="Download Shipyard for macOS" height="48"></a>
   <a href="https://github.com/fylzero/shipyard/releases/latest/download/Shipyard-windows-x64.exe"><img src="docs/download-windows.svg" alt="Download Shipyard for Windows" height="48"></a>
   <a href="https://github.com/fylzero/shipyard/releases/latest/download/Shipyard-linux-x64.AppImage"><img src="docs/download-linux.svg" alt="Download Shipyard for Linux" height="48"></a>
