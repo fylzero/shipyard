@@ -5,14 +5,38 @@ pub const CLOSE_TAB_OR_WINDOW_ID: &str = "close-tab-or-window";
 pub const OPEN_SETTINGS_ID: &str = "open-settings";
 pub const CHECK_FOR_UPDATES_ID: &str = "check-for-updates";
 
+#[cfg(target_os = "macos")]
+const ABOUT_ICON_PNG: &[u8] = include_bytes!("../../app-icon-macos.png");
+#[cfg(not(target_os = "macos"))]
+const ABOUT_ICON_PNG: &[u8] = include_bytes!("../icons/128x128@2x.png");
+
+const ABOUT_COMMENTS: &str =
+    "Fast, native-feeling, open source Git client for macOS, Windows, and Linux.";
+const ABOUT_LICENSE: &str = "MIT License";
+const ABOUT_WEBSITE: &str = "https://shipyard.razorkode.com";
+const ABOUT_WEBSITE_LABEL: &str = "shipyard.razorkode.com";
+const ABOUT_CREDITS: &str =
+    "Fast, native-feeling, open source Git client.\nMIT License\nshipyard.razorkode.com";
+
 pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
     let pkg_info = app.package_info();
     let config = app.config();
+    let app_name = config
+        .product_name
+        .clone()
+        .unwrap_or_else(|| pkg_info.name.clone());
+    let about_icon = tauri::image::Image::from_bytes(ABOUT_ICON_PNG).ok();
     let about_metadata = AboutMetadata {
-        name: Some(pkg_info.name.clone()),
+        name: Some(app_name.clone()),
         version: Some(pkg_info.version.to_string()),
         copyright: config.bundle.copyright.clone(),
         authors: config.bundle.publisher.clone().map(|p| vec![p]),
+        license: Some(ABOUT_LICENSE.to_string()),
+        comments: Some(ABOUT_COMMENTS.to_string()),
+        website: Some(ABOUT_WEBSITE.to_string()),
+        website_label: Some(ABOUT_WEBSITE_LABEL.to_string()),
+        credits: Some(ABOUT_CREDITS.to_string()),
+        icon: about_icon,
         ..Default::default()
     };
 
@@ -66,7 +90,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
             #[cfg(target_os = "macos")]
             &Submenu::with_items(
                 app,
-                pkg_info.name.clone(),
+                app_name,
                 true,
                 &[
                     &PredefinedMenuItem::about(app, None, Some(about_metadata.clone()))?,

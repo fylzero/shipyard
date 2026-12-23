@@ -6,6 +6,13 @@ export interface ChangelogRelease {
 
 export const CHANGELOG: ChangelogRelease[] = [
   {
+    version: "1.23.2",
+    date: "December 22, 2026",
+    notes: [
+      "Populated the macOS About Shipyard dialog with the proper application icon, copyright notice, MIT license info, and website link.",
+    ],
+  },
+  {
     version: "1.23.1",
     date: "December 18, 2026",
     notes: [
