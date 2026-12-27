@@ -6,6 +6,13 @@ export interface ChangelogRelease {
 
 export const CHANGELOG: ChangelogRelease[] = [
   {
+    version: "1.23.4",
+    date: "December 27, 2026",
+    notes: [
+      "Sharpened the macOS app icon for Command-Tab and Dock: every icon size is now rendered directly from native vectors with larger optical scale, crisp luminous shading, and a tighter shadow.",
+    ],
+  },
+  {
     version: "1.23.3",
     date: "December 27, 2026",
     notes: [
