@@ -87,8 +87,8 @@ function onToastDetails() {
 const {
   repoPanes,
   historyTabOpen,
-  settingsTabOpen,
-  changelogTabOpen,
+  settingsLoaded,
+  changelogLoaded,
   activeId,
   syncFromRoute,
   refreshTitles,
@@ -213,10 +213,10 @@ watch(statuses, () => {
       <div v-if="historyTabOpen" class="main-pane" v-show="activeId === HISTORY_TAB_ID">
         <HistoryView />
       </div>
-      <div v-if="settingsTabOpen" class="main-pane" v-show="activeId === SETTINGS_TAB_ID">
+      <div v-if="settingsLoaded" class="main-pane" v-show="activeId === SETTINGS_TAB_ID">
         <SettingsView />
       </div>
-      <div v-if="changelogTabOpen" class="main-pane" v-show="activeId === CHANGELOG_TAB_ID">
+      <div v-if="changelogLoaded" class="main-pane" v-show="activeId === CHANGELOG_TAB_ID">
         <ChangelogView />
       </div>
     </main>

@@ -6,6 +6,13 @@ export interface ChangelogRelease {
 
 export const CHANGELOG: ChangelogRelease[] = [
   {
+    version: "1.23.5",
+    date: "December 27, 2026",
+    notes: [
+      "Change Log and Settings no longer open separate tabs in the tab bar — the version number and gear icon in the top-right now serve directly as their tabs.",
+    ],
+  },
+  {
     version: "1.23.4",
     date: "December 27, 2026",
     notes: [

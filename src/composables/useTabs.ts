@@ -37,8 +37,8 @@ interface RepoTab {
 const repoTabs = ref<RepoTab[]>([]);
 let openCount = 0;
 const historyTabOpen = ref(false);
-const settingsTabOpen = ref(false);
-const changelogTabOpen = ref(false);
+const settingsLoaded = ref(false);
+const changelogLoaded = ref(false);
 const settingsSection = ref<SettingsSection>("general");
 const activeId = ref(GROUPS_TAB_ID);
 
@@ -68,12 +68,6 @@ export function useTabs() {
     }),
     ...(historyTabOpen.value
       ? [{ id: HISTORY_TAB_ID, title: "History", closable: true }]
-      : []),
-    ...(settingsTabOpen.value
-      ? [{ id: SETTINGS_TAB_ID, title: "Settings", closable: true }]
-      : []),
-    ...(changelogTabOpen.value
-      ? [{ id: CHANGELOG_TAB_ID, title: "Change Log", closable: true }]
       : []),
   ]);
 
@@ -152,40 +146,15 @@ export function useTabs() {
     }
   }
 
-  function fallbackUtilityId(closingId: string) {
-    if (closingId !== HISTORY_TAB_ID && historyTabOpen.value) {
-      return HISTORY_TAB_ID;
-    }
-    if (closingId !== SETTINGS_TAB_ID && settingsTabOpen.value) {
-      return SETTINGS_TAB_ID;
-    }
-    if (closingId !== CHANGELOG_TAB_ID && changelogTabOpen.value) {
-      return CHANGELOG_TAB_ID;
-    }
-    return repoTabs.value[repoTabs.value.length - 1]?.id ?? GROUPS_TAB_ID;
-  }
-
-  function closeUtilityTab(id: string, open: { value: boolean }) {
-    if (!open.value) {
+  function closeHistory() {
+    if (!historyTabOpen.value) {
       return;
     }
-    const wasActive = activeId.value === id;
-    open.value = false;
+    const wasActive = activeId.value === HISTORY_TAB_ID;
+    historyTabOpen.value = false;
     if (wasActive) {
-      activate(fallbackUtilityId(id));
+      activate(repoTabs.value[repoTabs.value.length - 1]?.id ?? GROUPS_TAB_ID);
     }
-  }
-
-  function closeHistory() {
-    closeUtilityTab(HISTORY_TAB_ID, historyTabOpen);
-  }
-
-  function closeSettings() {
-    closeUtilityTab(SETTINGS_TAB_ID, settingsTabOpen);
-  }
-
-  function closeChangelog() {
-    closeUtilityTab(CHANGELOG_TAB_ID, changelogTabOpen);
   }
 
   function openHistory() {
@@ -193,9 +162,11 @@ export function useTabs() {
     activate(HISTORY_TAB_ID);
   }
 
-  function openSettings(section: SettingsSection = "general") {
-    settingsTabOpen.value = true;
-    settingsSection.value = section;
+  function openSettings(section?: SettingsSection) {
+    settingsLoaded.value = true;
+    if (section) {
+      settingsSection.value = section;
+    }
     activate(SETTINGS_TAB_ID);
   }
 
@@ -204,7 +175,7 @@ export function useTabs() {
   }
 
   function openChangelog() {
-    changelogTabOpen.value = true;
+    changelogLoaded.value = true;
     activate(CHANGELOG_TAB_ID);
   }
 
@@ -223,14 +194,6 @@ export function useTabs() {
     }
     if (id === HISTORY_TAB_ID) {
       closeHistory();
-      return;
-    }
-    if (id === SETTINGS_TAB_ID) {
-      closeSettings();
-      return;
-    }
-    if (id === CHANGELOG_TAB_ID) {
-      closeChangelog();
       return;
     }
     const index = repoTabs.value.findIndex((tab) => tab.id === id);
@@ -258,12 +221,6 @@ export function useTabs() {
     if (id === HISTORY_TAB_ID) {
       return historyTabOpen.value;
     }
-    if (id === SETTINGS_TAB_ID) {
-      return settingsTabOpen.value;
-    }
-    if (id === CHANGELOG_TAB_ID) {
-      return changelogTabOpen.value;
-    }
     return repoTabs.value.some((tab) => tab.id === id);
   }
 
@@ -283,13 +240,13 @@ export function useTabs() {
       return;
     }
     if (panel === "settings") {
-      settingsTabOpen.value = true;
+      settingsLoaded.value = true;
       settingsSection.value = isSettingsSection(section) ? section : "general";
       activeId.value = SETTINGS_TAB_ID;
       return;
     }
     if (panel === "changelog") {
-      changelogTabOpen.value = true;
+      changelogLoaded.value = true;
       activeId.value = CHANGELOG_TAB_ID;
       return;
     }
@@ -312,8 +269,8 @@ export function useTabs() {
     repoTabs,
     repoPanes,
     historyTabOpen,
-    settingsTabOpen,
-    changelogTabOpen,
+    settingsLoaded,
+    changelogLoaded,
     settingsSection,
     activeId,
     openRepo,
