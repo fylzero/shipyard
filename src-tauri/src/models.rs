@@ -344,163 +344,6 @@ pub struct RepoGroup {
     pub repos: Vec<RepoEntry>,
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn serializes_groups_as_camel_case_json() {
-        let data = AppData {
-            theme: "system".into(),
-            toast_position: "bottom-left".into(),
-            refresh_interval_seconds: 300,
-            files_pane_width: 320,
-            terminal_pane_height: 280,
-            diff_mode: "split".into(),
-            diff_font_family: "jetbrains".into(),
-            diff_font_size: 13.0,
-            terminal_font_family: "jetbrains".into(),
-            terminal_font_size: 14.0,
-            editor: "system".into(),
-            notifications: "background".into(),
-            auto_check_updates: true,
-            refresh_active_hours: RefreshActiveHours::default(),
-            window: None,
-            repos: Vec::new(),
-            dashboard_order: Vec::new(),
-            groups: vec![RepoGroup {
-                id: "g1".into(),
-                name: "Work".into(),
-                expanded: true,
-                pull_from_branch: "develop".into(),
-                checkout_fallbacks: vec!["develop".into()],
-                header_color: "#16323c".into(),
-                repos: vec![RepoEntry {
-                    id: "r1".into(),
-                    path: "/tmp/api".into(),
-                    label: String::new(),
-                    header_color: String::new(),
-                }],
-            }],
-        };
-        let json = serde_json::to_string(&data).unwrap();
-        assert!(json.contains("\"pullFromBranch\":\"develop\""));
-        assert!(json.contains("\"checkoutFallbacks\""));
-        let parsed: AppData = serde_json::from_str(&json).unwrap();
-        assert_eq!(parsed.groups[0].repos[0].path, "/tmp/api");
-        assert!(!parsed.refresh_active_hours.enabled);
-        assert_eq!(parsed.refresh_active_hours.preset, "business");
-        assert_eq!(parsed.refresh_active_hours.start, "08:00");
-        assert_eq!(parsed.refresh_active_hours.end, "18:00");
-        assert_eq!(parsed.editor, "system");
-        assert_eq!(parsed.notifications, "background");
-        assert!(parsed.auto_check_updates);
-        assert_eq!(parsed.diff_font_family, "jetbrains");
-        assert_eq!(parsed.diff_font_size, 13.0);
-        assert_eq!(parsed.terminal_font_family, "jetbrains");
-        assert_eq!(parsed.terminal_font_size, 14.0);
-    }
-
-    #[test]
-    fn sanitizes_font_family_aliases_and_rejects_paths() {
-        assert_eq!(sanitize_font_family("JetBrains Mono"), "jetbrains");
-        assert_eq!(sanitize_font_family("SF Mono"), "sf-mono");
-        assert_eq!(sanitize_font_family("Fira Code"), "Fira Code");
-        assert_eq!(sanitize_font_family(""), "jetbrains");
-        assert_eq!(
-            sanitize_font_family("/System/Library/Fonts/Menlo.ttc"),
-            "jetbrains"
-        );
-    }
-
-    #[test]
-    fn sanitizes_font_size_range() {
-        assert_eq!(sanitize_font_size(12.4, 12.0), 12.5);
-        assert_eq!(sanitize_font_size(8.0, 12.0), 9.0);
-        assert_eq!(sanitize_font_size(40.0, 12.5), 22.0);
-        assert_eq!(sanitize_font_size(f64::NAN, 12.5), 12.5);
-    }
-
-    #[test]
-    fn sanitizes_editor_aliases_and_rejects_paths() {
-        assert_eq!(sanitize_editor("Cursor"), "cursor");
-        assert_eq!(sanitize_editor("visual studio code"), "vscode");
-        assert_eq!(sanitize_editor("BBEdit"), "BBEdit");
-        assert_eq!(sanitize_editor(""), "system");
-        assert_eq!(sanitize_editor("/Applications/Cursor.app"), "system");
-    }
-
-    #[test]
-    fn sanitizes_notifications_mode() {
-        assert_eq!(sanitize_notifications("always"), "always");
-        assert_eq!(sanitize_notifications(" off "), "off");
-        assert_eq!(sanitize_notifications("background"), "background");
-        assert_eq!(sanitize_notifications("loud"), "background");
-    }
-
-    #[test]
-    fn sanitizes_theme() {
-        assert_eq!(sanitize_theme(" light "), "light");
-        assert_eq!(sanitize_theme("dark"), "dark");
-        assert_eq!(sanitize_theme("sepia"), "system");
-        let parsed: AppData = serde_json::from_str(r#"{"groups":[]}"#).unwrap();
-        assert_eq!(parsed.theme, "system");
-    }
-
-    #[test]
-    fn sanitizes_toast_position() {
-        assert_eq!(sanitize_toast_position(" top-right "), "top-right");
-        assert_eq!(sanitize_toast_position("middle-center"), "middle-center");
-        assert_eq!(sanitize_toast_position("corner"), "bottom-left");
-        let parsed: AppData = serde_json::from_str(r#"{"groups":[]}"#).unwrap();
-        assert_eq!(parsed.toast_position, "bottom-left");
-    }
-
-    #[test]
-    fn missing_refresh_active_hours_uses_defaults() {
-        let parsed: AppData = serde_json::from_str(
-            r#"{"groups":[],"repos":[],"refreshIntervalSeconds":300,"filesPaneWidth":320,"diffMode":"split"}"#,
-        )
-        .unwrap();
-        assert_eq!(parsed.refresh_active_hours, RefreshActiveHours::default());
-        assert_eq!(parsed.terminal_pane_height, 280);
-        assert_eq!(parsed.diff_font_family, "jetbrains");
-        assert_eq!(parsed.diff_font_size, 13.0);
-        assert_eq!(parsed.terminal_font_family, "jetbrains");
-        assert_eq!(parsed.terminal_font_size, 14.0);
-    }
-
-    #[test]
-    fn sanitizes_refresh_active_hours_presets_and_clocks() {
-        let personal = sanitize_refresh_active_hours(RefreshActiveHours {
-            enabled: true,
-            preset: "personal".into(),
-            start: "01:00".into(),
-            end: "02:00".into(),
-        });
-        assert_eq!(personal.start, "06:00");
-        assert_eq!(personal.end, "23:00");
-
-        let custom = sanitize_refresh_active_hours(RefreshActiveHours {
-            enabled: true,
-            preset: "custom".into(),
-            start: "9:5".into(),
-            end: "22:30".into(),
-        });
-        assert_eq!(custom.start, "09:05");
-        assert_eq!(custom.end, "22:30");
-
-        let invalid = sanitize_refresh_active_hours(RefreshActiveHours {
-            enabled: false,
-            preset: "custom".into(),
-            start: "25:00".into(),
-            end: "nope".into(),
-        });
-        assert_eq!(invalid.start, "08:00");
-        assert_eq!(invalid.end, "18:00");
-    }
-}
-
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RepoEntry {
@@ -754,4 +597,161 @@ pub struct GitConfig {
     pub default_branch: String,
     pub pull_rebase: String,
     pub default_remote: String,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn serializes_groups_as_camel_case_json() {
+        let data = AppData {
+            theme: "system".into(),
+            toast_position: "bottom-left".into(),
+            refresh_interval_seconds: 300,
+            files_pane_width: 320,
+            terminal_pane_height: 280,
+            diff_mode: "split".into(),
+            diff_font_family: "jetbrains".into(),
+            diff_font_size: 13.0,
+            terminal_font_family: "jetbrains".into(),
+            terminal_font_size: 14.0,
+            editor: "system".into(),
+            notifications: "background".into(),
+            auto_check_updates: true,
+            refresh_active_hours: RefreshActiveHours::default(),
+            window: None,
+            repos: Vec::new(),
+            dashboard_order: Vec::new(),
+            groups: vec![RepoGroup {
+                id: "g1".into(),
+                name: "Work".into(),
+                expanded: true,
+                pull_from_branch: "develop".into(),
+                checkout_fallbacks: vec!["develop".into()],
+                header_color: "#16323c".into(),
+                repos: vec![RepoEntry {
+                    id: "r1".into(),
+                    path: "/tmp/api".into(),
+                    label: String::new(),
+                    header_color: String::new(),
+                }],
+            }],
+        };
+        let json = serde_json::to_string(&data).unwrap();
+        assert!(json.contains("\"pullFromBranch\":\"develop\""));
+        assert!(json.contains("\"checkoutFallbacks\""));
+        let parsed: AppData = serde_json::from_str(&json).unwrap();
+        assert_eq!(parsed.groups[0].repos[0].path, "/tmp/api");
+        assert!(!parsed.refresh_active_hours.enabled);
+        assert_eq!(parsed.refresh_active_hours.preset, "business");
+        assert_eq!(parsed.refresh_active_hours.start, "08:00");
+        assert_eq!(parsed.refresh_active_hours.end, "18:00");
+        assert_eq!(parsed.editor, "system");
+        assert_eq!(parsed.notifications, "background");
+        assert!(parsed.auto_check_updates);
+        assert_eq!(parsed.diff_font_family, "jetbrains");
+        assert_eq!(parsed.diff_font_size, 13.0);
+        assert_eq!(parsed.terminal_font_family, "jetbrains");
+        assert_eq!(parsed.terminal_font_size, 14.0);
+    }
+
+    #[test]
+    fn sanitizes_font_family_aliases_and_rejects_paths() {
+        assert_eq!(sanitize_font_family("JetBrains Mono"), "jetbrains");
+        assert_eq!(sanitize_font_family("SF Mono"), "sf-mono");
+        assert_eq!(sanitize_font_family("Fira Code"), "Fira Code");
+        assert_eq!(sanitize_font_family(""), "jetbrains");
+        assert_eq!(
+            sanitize_font_family("/System/Library/Fonts/Menlo.ttc"),
+            "jetbrains"
+        );
+    }
+
+    #[test]
+    fn sanitizes_font_size_range() {
+        assert_eq!(sanitize_font_size(12.4, 12.0), 12.5);
+        assert_eq!(sanitize_font_size(8.0, 12.0), 9.0);
+        assert_eq!(sanitize_font_size(40.0, 12.5), 22.0);
+        assert_eq!(sanitize_font_size(f64::NAN, 12.5), 12.5);
+    }
+
+    #[test]
+    fn sanitizes_editor_aliases_and_rejects_paths() {
+        assert_eq!(sanitize_editor("Cursor"), "cursor");
+        assert_eq!(sanitize_editor("visual studio code"), "vscode");
+        assert_eq!(sanitize_editor("BBEdit"), "BBEdit");
+        assert_eq!(sanitize_editor(""), "system");
+        assert_eq!(sanitize_editor("/Applications/Cursor.app"), "system");
+    }
+
+    #[test]
+    fn sanitizes_notifications_mode() {
+        assert_eq!(sanitize_notifications("always"), "always");
+        assert_eq!(sanitize_notifications(" off "), "off");
+        assert_eq!(sanitize_notifications("background"), "background");
+        assert_eq!(sanitize_notifications("loud"), "background");
+    }
+
+    #[test]
+    fn sanitizes_theme() {
+        assert_eq!(sanitize_theme(" light "), "light");
+        assert_eq!(sanitize_theme("dark"), "dark");
+        assert_eq!(sanitize_theme("sepia"), "system");
+        let parsed: AppData = serde_json::from_str(r#"{"groups":[]}"#).unwrap();
+        assert_eq!(parsed.theme, "system");
+    }
+
+    #[test]
+    fn sanitizes_toast_position() {
+        assert_eq!(sanitize_toast_position(" top-right "), "top-right");
+        assert_eq!(sanitize_toast_position("middle-center"), "middle-center");
+        assert_eq!(sanitize_toast_position("corner"), "bottom-left");
+        let parsed: AppData = serde_json::from_str(r#"{"groups":[]}"#).unwrap();
+        assert_eq!(parsed.toast_position, "bottom-left");
+    }
+
+    #[test]
+    fn missing_refresh_active_hours_uses_defaults() {
+        let parsed: AppData = serde_json::from_str(
+            r#"{"groups":[],"repos":[],"refreshIntervalSeconds":300,"filesPaneWidth":320,"diffMode":"split"}"#,
+        )
+        .unwrap();
+        assert_eq!(parsed.refresh_active_hours, RefreshActiveHours::default());
+        assert_eq!(parsed.terminal_pane_height, 280);
+        assert_eq!(parsed.diff_font_family, "jetbrains");
+        assert_eq!(parsed.diff_font_size, 13.0);
+        assert_eq!(parsed.terminal_font_family, "jetbrains");
+        assert_eq!(parsed.terminal_font_size, 14.0);
+    }
+
+    #[test]
+    fn sanitizes_refresh_active_hours_presets_and_clocks() {
+        let personal = sanitize_refresh_active_hours(RefreshActiveHours {
+            enabled: true,
+            preset: "personal".into(),
+            start: "01:00".into(),
+            end: "02:00".into(),
+        });
+        assert_eq!(personal.start, "06:00");
+        assert_eq!(personal.end, "23:00");
+
+        let custom = sanitize_refresh_active_hours(RefreshActiveHours {
+            enabled: true,
+            preset: "custom".into(),
+            start: "9:5".into(),
+            end: "22:30".into(),
+        });
+        assert_eq!(custom.start, "09:05");
+        assert_eq!(custom.end, "22:30");
+
+        let invalid = sanitize_refresh_active_hours(RefreshActiveHours {
+            enabled: false,
+            preset: "custom".into(),
+            start: "25:00".into(),
+            end: "nope".into(),
+        });
+        assert_eq!(invalid.start, "08:00");
+        assert_eq!(invalid.end, "18:00");
+    }
 }
