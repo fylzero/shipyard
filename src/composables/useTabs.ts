@@ -36,7 +36,7 @@ interface RepoTab {
 
 const repoTabs = ref<RepoTab[]>([]);
 let openCount = 0;
-const historyTabOpen = ref(false);
+const historyLoaded = ref(false);
 const settingsLoaded = ref(false);
 const changelogLoaded = ref(false);
 const settingsSection = ref<SettingsSection>("general");
@@ -66,9 +66,6 @@ export function useTabs() {
         accentColor: match?.group?.headerColor || match?.repo.headerColor,
       };
     }),
-    ...(historyTabOpen.value
-      ? [{ id: HISTORY_TAB_ID, title: "History", closable: true }]
-      : []),
   ]);
 
   // Panes keep their open order so reordering tabs never moves their DOM.
@@ -146,19 +143,8 @@ export function useTabs() {
     }
   }
 
-  function closeHistory() {
-    if (!historyTabOpen.value) {
-      return;
-    }
-    const wasActive = activeId.value === HISTORY_TAB_ID;
-    historyTabOpen.value = false;
-    if (wasActive) {
-      activate(repoTabs.value[repoTabs.value.length - 1]?.id ?? GROUPS_TAB_ID);
-    }
-  }
-
   function openHistory() {
-    historyTabOpen.value = true;
+    historyLoaded.value = true;
     activate(HISTORY_TAB_ID);
   }
 
@@ -192,10 +178,6 @@ export function useTabs() {
     if (id === GROUPS_TAB_ID) {
       return;
     }
-    if (id === HISTORY_TAB_ID) {
-      closeHistory();
-      return;
-    }
     const index = repoTabs.value.findIndex((tab) => tab.id === id);
     if (index === -1) {
       return;
@@ -218,9 +200,6 @@ export function useTabs() {
   }
 
   function hasTab(id: string) {
-    if (id === HISTORY_TAB_ID) {
-      return historyTabOpen.value;
-    }
     return repoTabs.value.some((tab) => tab.id === id);
   }
 
@@ -235,7 +214,7 @@ export function useTabs() {
       return;
     }
     if (panel === "history") {
-      historyTabOpen.value = true;
+      historyLoaded.value = true;
       activeId.value = HISTORY_TAB_ID;
       return;
     }
@@ -268,7 +247,7 @@ export function useTabs() {
     tabs,
     repoTabs,
     repoPanes,
-    historyTabOpen,
+    historyLoaded,
     settingsLoaded,
     changelogLoaded,
     settingsSection,

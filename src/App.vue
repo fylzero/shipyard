@@ -86,7 +86,7 @@ function onToastDetails() {
 }
 const {
   repoPanes,
-  historyTabOpen,
+  historyLoaded,
   settingsLoaded,
   changelogLoaded,
   activeId,
@@ -210,7 +210,7 @@ watch(statuses, () => {
       >
         <RepoPane :repo-id="tab.id" />
       </div>
-      <div v-if="historyTabOpen" class="main-pane" v-show="activeId === HISTORY_TAB_ID">
+      <div v-if="historyLoaded" class="main-pane" v-show="activeId === HISTORY_TAB_ID">
         <HistoryView />
       </div>
       <div v-if="settingsLoaded" class="main-pane" v-show="activeId === SETTINGS_TAB_ID">

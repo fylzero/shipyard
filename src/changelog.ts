@@ -6,6 +6,13 @@ export interface ChangelogRelease {
 
 export const CHANGELOG: ChangelogRelease[] = [
   {
+    version: "1.23.7",
+    date: "January 1, 2027",
+    notes: [
+      "History no longer opens a separate tab in the tab bar — the History button in the top-right now serves directly as its tab, matching Change Log and Settings.",
+    ],
+  },
+  {
     version: "1.23.6",
     date: "January 1, 2027",
     notes: [
