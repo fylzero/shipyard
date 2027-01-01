@@ -6,6 +6,13 @@ export interface ChangelogRelease {
 
 export const CHANGELOG: ChangelogRelease[] = [
   {
+    version: "1.23.6",
+    date: "January 1, 2027",
+    notes: [
+      "Added an accent underline to active tabs, Change Log, History, and Settings in the title bar, preserving the top group-color accent on colored repository tabs.",
+    ],
+  },
+  {
     version: "1.23.5",
     date: "December 27, 2026",
     notes: [
